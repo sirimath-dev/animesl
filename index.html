@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animesl | සිංහල ඇනිමෙ</title>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+Sinhala:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17123b;--pink:#ff3d81;--sun:#ffd23f;--sky:#48c6ff;--paper:#fff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ink);color:var(--paper);font-family:'Noto Sans Sinhala',sans-serif;min-height:100vh}
+h1,h2,.logo{font-family:'Dela Gothic One','Noto Sans Sinhala',sans-serif;font-weight:400}
+button,input{font:inherit}
+button,.btn{cursor:pointer;border:3px solid var(--ink);border-radius:10px;background:var(--sun);color:var(--ink);font-weight:800;padding:9px 16px;box-shadow:3px 3px 0 var(--ink);text-decoration:none;display:inline-block}
+button:active{transform:translate(3px,3px);box-shadow:none}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#loader{position:fixed;inset:0;background:var(--pink);display:grid;place-items:center;z-index:9;font-size:clamp(32px,9vw,70px);transition:transform .6s}
+#loader.off{transform:translateY(-100%)}
+header{position:relative;overflow:hidden;background:var(--pink);padding:18px 5vw 46px;text-align:center}
+header:before{content:"";position:absolute;inset:-60%;background:repeating-conic-gradient(#fff5 0 1deg,transparent 1deg 6deg);mask:radial-gradient(circle,transparent 18%,#000 55%);animation:spin 60s linear infinite}
+header>*{position:relative}
+nav{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:24px;color:var(--paper);text-shadow:3px 3px 0 var(--ink)}
+h1{font-size:clamp(38px,9vw,96px);margin:44px 0 8px;text-shadow:5px 5px 0 var(--ink)}
+form{display:flex;gap:8px;max-width:620px;margin:24px auto 16px}
+input{flex:1;min-width:0;padding:13px 16px;border:3px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chips button{background:#fff;padding:5px 12px;font-size:14px}
+main{max-width:1200px;margin:auto;padding:32px 4vw}
+h2{font-size:22px;margin-bottom:18px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.card{background:#fff;color:var(--ink);border-radius:12px;overflow:hidden;cursor:pointer;border:0;padding:0;text-align:left;box-shadow:6px 6px 0 var(--sky);transition:transform .15s}
+.card:hover{transform:rotate(-2deg) scale(1.04)}
+.card img,.noimg{width:100%;aspect-ratio:16/9;object-fit:cover;display:grid;place-items:center;background:var(--sun);font-size:44px}
+.card b{display:block;padding:10px;font-size:14px;line-height:1.5}
+.skel{aspect-ratio:4/3;border-radius:12px;background:#2b2466;animation:pulse 1s infinite alternate}
+#msg{text-align:center;padding:22px}
+#more{display:block;margin:28px auto}
+dialog{margin:auto;width:min(560px,92vw);border:4px solid var(--pink);border-radius:16px;padding:20px;background:#fff;color:var(--ink)}
+dialog::backdrop{background:#0a0725d9}
+dialog img{width:100%;margin-bottom:12px;border-radius:8px}
+dialog p{margin:8px 0;overflow-wrap:anywhere}
+.acts{clear:both;display:flex;flex-wrap:wrap;gap:10px;padding-top:12px}
+footer{background:var(--sun);color:var(--ink);text-align:center;padding:28px;font-weight:800}
+footer a{color:var(--ink)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes pulse{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loader" class="logo">Animesl 🐥</div>
+<header>
+  <nav><span class="logo">Animesl</span><button id="favBtn">❤️ Favorites</button></nav>
+  <h1>ඇනිමෙ ලෝකෙට එන්න</h1>
+  <p>කැමති ඇනිමෙ එක හොයලා බලන්න</p>
+  <form id="form">
+    <input id="q" placeholder="Anime නම ගහන්න..." aria-label="Anime නම" required>
+    <button>හොයන්න</button>
+  </form>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <h2 id="title"></h2>
+  <div id="grid"></div>
+  <p id="msg" role="status"></p>
+  <button id="more" hidden>තව පෙන්නන්න</button>
+</main>
+<dialog id="modal"></dialog>
+<footer>
+  Developer Sirimath 🐥<br>
+  <a href="https://whatsapp.com/channel/0029Vb9NLi5Fi8xY5tiiFt39" target="_blank" rel="noopener">WhatsApp Channel එකට එන්න</a>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+let query = '', page = 1, run = 0;
+let favs = [];
+try { favs = JSON.parse(localStorage.getItem('animesl-favs')) || []; } catch {}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const safe = u => /^https?:\/\//i.test(u || '') ? u : '';
+const pick = (o, keys) => keys.map(k => o[k]).find(v => v && typeof v !== 'object') || '';
+
+const decode = t => new DOMParser().parseFromString(String(t ?? ''), 'text/html').documentElement.textContent;
+const normalize = o => ({
+  title: decode(o.title).replace(/\s*-\s*Sinhala Sub$/i, '') || 'නමක් නෑ',
+  img: safe(o.image),
+  link: safe(o.url),
+  info: [o.published && `📅 ${o.published}`, decode(o.snippet).trim() && `${decode(o.snippet).trim()}…`].filter(Boolean)
+});
+
+function draw(list, append) {
+  if (!append) $('grid').innerHTML = '';
+  list.forEach(a => {
+    const b = document.createElement('button');
+    b.className = 'card';
+    b.innerHTML = (a.img ? `<img src="${esc(a.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="noimg">🎬</span>') + `<b>${esc(a.title)}</b>`;
+    b.onclick = () => open_(a);
+    $('grid').append(b);
+  });
+}
+
+function open_(a) {
+  const saved = () => favs.some(f => f.title === a.title);
+  const m = $('modal');
+  m.innerHTML = `${a.img ? `<img src="${esc(a.img)}" alt="">` : ''}<h2>${esc(a.title)}</h2>${a.info.map(i => `<p>${esc(i)}</p>`).join('')}
+  <div class="acts">${a.link ? `<a class="btn" href="${esc(a.link)}" target="_blank" rel="noopener">▶ Source page එක බලන්න</a>` : ''}
+  <button id="fav">${saved() ? '💔 අයින් කරන්න' : '❤️ Save කරන්න'}</button><button id="close">වහන්න</button></div>`;
+  $('fav').onclick = () => {
+    favs = saved() ? favs.filter(f => f.title !== a.title) : [...favs, a];
+    try { localStorage.setItem('animesl-favs', JSON.stringify(favs)); } catch {}
+    $('fav').textContent = saved() ? '💔 අයින් කරන්න' : '❤️ Save කරන්න';
+  };
+  $('close').onclick = () => m.close();
+  m.showModal();
+}
+
+async function load(append) {
+  const id = ++run;
+  $('more').hidden = true; $('msg').textContent = '';
+  if (!append) $('grid').innerHTML = '<div class="skel"></div>'.repeat(6);
+  else $('msg').textContent = 'Load වෙනවා...';
+  try {
+    const r = await fetch(`/api/search?q=${encodeURIComponent(query)}&page=${page}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || d.message || r.status);
+    if (id !== run) return;
+    if (!d.status) throw new Error(d.message || "API error");
+    const list = (d.result?.results || []).map(normalize);
+    draw(list, append);
+    $('msg').textContent = list.length ? '' : 'මුකුත් හම්බුනේ නෑ. වෙන නමකින් try කරන්න.';
+    $('more').hidden = !d.result?.hasMore;
+  } catch (e) {
+    if (id !== run) return;
+    if (!append) $('grid').innerHTML = ''; else page--;
+    $('msg').textContent = `Load කරන්න බැරිවුණා (${e.message}). ආයේ හොයන්න.`;
+    $('more').hidden = !append;
+  }
+}
+
+function search(q) {
+  query = q; page = 1; $('q').value = q;
+  $('title').textContent = `"${q}" results`;
+  load(false);
+}
+$('form').onsubmit = e => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); };
+$('more').onclick = () => { page++; load(true); };
+$('favBtn').onclick = () => {
+  run++; $('title').textContent = '❤️ Favorites'; $('more').hidden = true;
+  draw(favs, false);
+  $('msg').textContent = favs.length ? '' : 'තාම save කරලා නෑ. Card එකක් open කරලා ❤️ ඔබන්න.';
+  $('title').scrollIntoView({behavior:'smooth'});
+};
+['Naruto','One Piece','Demon Slayer','Jujutsu','Attack on Titan','Solo Leveling'].forEach(n => {
+  const b = document.createElement('button'); b.textContent = n; b.onclick = () => search(n); $('chips').append(b);
+});
+setTimeout(() => $('loader').classList.add('off'), 900);
+search('Naruto');
+</script>
+</body>
+</html>
